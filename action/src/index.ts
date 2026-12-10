@@ -4,6 +4,7 @@ import { Octokit } from "@octokit/rest";
 import { graphql } from "@octokit/graphql";
 
 import { decideCommentAction } from "./comment.ts";
+import { jobsToScan } from "./jobs.ts";
 import { scanJobLog } from "./scan.ts";
 import { headSha, renderTrailer } from "./trailer.ts";
 
@@ -61,9 +62,7 @@ const { data: jobList } = await octokit.actions.listJobsForWorkflowRun({
   per_page: 100,
 });
 
-for (const job of jobList.jobs) {
-  if (job.id === jobId) continue;
-
+for (const job of jobsToScan(jobList.jobs, jobId)) {
   const { url: redirectUrl } = await octokit.actions.downloadJobLogsForWorkflowRun({
     owner,
     repo,
