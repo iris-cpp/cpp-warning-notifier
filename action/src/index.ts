@@ -63,11 +63,17 @@ const { data: jobList } = await octokit.actions.listJobsForWorkflowRun({
 });
 
 for (const job of jobsToScan(jobList.jobs, jobId)) {
-  const { url: redirectUrl } = await octokit.actions.downloadJobLogsForWorkflowRun({
-    owner,
-    repo,
-    job_id: job.id,
-  });
+  let redirectUrl: string;
+  try {
+    ({ url: redirectUrl } = await octokit.actions.downloadJobLogsForWorkflowRun({
+      owner,
+      repo,
+      job_id: job.id,
+    }));
+  } catch (error) {
+    console.log(`failed to retrieve job log for ${job.id}: ${error}`);
+    continue;
+  }
 
   const response = await fetch(redirectUrl);
   if (!response.ok) {
