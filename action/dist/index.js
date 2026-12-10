@@ -3797,6 +3797,12 @@ function decideCommentAction(cellStatuses, previous) {
     return { kind: "update", previous, unminimize };
 }
 
+// The jobs whose logs are scanned: every job of the run but the notifier's
+// own. A skipped job never ran, so it has no log to download.
+function jobsToScan(jobs, ownJobId) {
+    return jobs.filter((job) => job.id !== ownJobId && job.conclusion !== "skipped");
+}
+
 const marker = "CPPWARNINGNOTIFIER_LOG_MARKER";
 // The marker printed by the step, as opposed to the runner's echo of the step's script that contains it.
 const markerOutputRegex = new RegExp(`^(\\S+ )?${marker}\\r?$`);
@@ -3874,14 +3880,19 @@ const { data: jobList } = await octokit.actions.listJobsForWorkflowRun({
     run_id: runId,
     per_page: 100,
 });
-for (const job of jobList.jobs) {
-    if (job.id === jobId)
+for (const job of jobsToScan(jobList.jobs, jobId)) {
+    let redirectUrl;
+    try {
+        ({ url: redirectUrl } = await octokit.actions.downloadJobLogsForWorkflowRun({
+            owner,
+            repo,
+            job_id: job.id,
+        }));
+    }
+    catch (error) {
+        console.log(`failed to retrieve job log for ${job.id}: ${error}`);
         continue;
-    const { url: redirectUrl } = await octokit.actions.downloadJobLogsForWorkflowRun({
-        owner,
-        repo,
-        job_id: job.id,
-    });
+    }
     const response = await fetch(redirectUrl);
     if (!response.ok) {
         console.log(`failed to retrieve job log for ${job.id}`);
